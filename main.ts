@@ -13,13 +13,26 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Fail loudly before building if the screenshots are wrong: the scorer refuses an
+// entry with more than 4 screenshots or any over 256 KiB, and a missing cover
+// would hand the judge a blank first frame.
+const shotsDir = join(here, 'screenshots');
+if (!existsSync(shotsDir)) throw new Error('screenshots/ is missing');
+const shots = readdirSync(shotsDir).filter((f) => /\.(png|jpe?g)$/i.test(f)).sort();
+if (shots.length < 3 || shots.length > 4) throw new Error(`need 3-4 screenshots, found ${shots.length}`);
+for (const f of shots) {
+  const bytes = statSync(join(shotsDir, f)).size;
+  if (bytes > 262144) throw new Error(`${f} is ${bytes} bytes, over the 256 KiB cap`);
+}
+console.log(`screenshots OK: ${shots.join(', ')}`);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
