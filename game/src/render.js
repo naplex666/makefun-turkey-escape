@@ -38,7 +38,11 @@ function drawTurkey(ctx, x, y, runPhase, opts = {}) {
   const { hidden = false, dashing = false, blink = false } = opts;
   if (blink) return;
   ctx.save();
-  ctx.translate(x + TURKEY.width / 2, y + TURKEY.height / 2);
+  // Draw bigger than the hitbox (visualScale) and lift the centre so the feet
+  // stay on the ground line instead of sinking into it.
+  const s = TURKEY.visualScale ?? 1;
+  ctx.translate(x + TURKEY.width / 2, y + TURKEY.height / 2 - (s - 1) * 30);
+  ctx.scale(s, s);
   if (hidden) ctx.scale(1, 0.55);
   // tail fan, wagging with the run
   const wag = Math.sin(runPhase) * 0.12;
@@ -113,12 +117,30 @@ function drawTurkey(ctx, x, y, runPhase, opts = {}) {
   ctx.lineTo(30, -18); ctx.quadraticCurveTo(22, -22, 14, -18);
   ctx.closePath();
   ctx.fill();
+  // pilgrim hat — the Thanksgiving gag: the bird dresses as a pilgrim
+  ctx.fillStyle = '#2b1a12';
+  ctx.beginPath();
+  ctx.ellipse(24, -27, 19, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(11, -27);
+  ctx.lineTo(13, -46);
+  ctx.quadraticCurveTo(24, -50, 35, -46);
+  ctx.lineTo(37, -27);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f2c14e';
+  ctx.fillRect(20, -38, 8, 6);
   ctx.restore();
 }
 
 function drawFarmer(ctx, x, y, runPhase, mode, alarmed) {
   ctx.save();
   ctx.translate(x, y);
+  // A distracted farmer turns his back on the turkey — the bell worked.
+  const flipped = mode === 'distracted';
+  if (flipped) ctx.save();
+  if (flipped) ctx.scale(-1, 1);
   const swing = Math.sin(runPhase) * 12;
   // legs
   ctx.strokeStyle = PALETTE.farmerPants;
@@ -171,7 +193,8 @@ function drawFarmer(ctx, x, y, runPhase, mode, alarmed) {
   ctx.beginPath();
   ctx.ellipse(0, -100, 7, 3, 0, 0, Math.PI * 2);
   ctx.fill();
-  // state bubble
+  if (flipped) ctx.restore();
+  // state bubble (unflipped, so the text stays readable)
   if (mode === 'search') {
     ctx.fillStyle = '#fff8ec';
     ctx.font = `bold 30px ${FONT}`;
@@ -180,6 +203,18 @@ function drawFarmer(ctx, x, y, runPhase, mode, alarmed) {
     ctx.fillStyle = '#ffd94a';
     ctx.font = `bold 22px ${FONT}`;
     ctx.fillText('~ ~', 22, -128);
+    // the bell that did it, ringing above his head
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath();
+    ctx.arc(58, -140, 9, Math.PI, 0);
+    ctx.lineTo(67, -132);
+    ctx.lineTo(49, -132);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#b8860b';
+    ctx.beginPath();
+    ctx.arc(58, -129, 2.5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (alarmed) {
     ctx.fillStyle = '#ff5a4b';
     ctx.font = `bold 34px ${FONT}`;
@@ -504,6 +539,19 @@ export function createRenderer(canvas) {
     const farmerX = t.sx - farmer.gap * PX_PER_M;
     if (farmerX > -160) {
       drawFarmer(ctx, farmerX + 40, FIELD.groundY, farmer.runPhase, farmer.mode, farmer.alarmed);
+      // close-danger warning while he is chasing: the gap in metres, right above him
+      if (farmer.mode === 'chase' && farmer.gap <= 10) {
+        const label = `FARMER ${Math.round(farmer.gap)}m!`;
+        ctx.font = `bold 22px ${FONT}`;
+        const w = ctx.measureText(label).width + 26;
+        ctx.fillStyle = 'rgba(60, 16, 12, 0.88)';
+        rr(ctx, farmerX + 40 - w / 2, FIELD.groundY - 188, w, 34, 9);
+        ctx.fill();
+        ctx.fillStyle = '#ff6b5e';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, farmerX + 40, FIELD.groundY - 164);
+        ctx.textAlign = 'left';
+      }
     } else {
       // off-screen warning: how far behind is he?
       ctx.fillStyle = PALETTE.danger;
@@ -524,7 +572,7 @@ export function createRenderer(canvas) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       const airH = Math.max(0, (FIELD.groundY - TURKEY.height - t.y) / 140);
       ctx.beginPath();
-      ctx.ellipse(t.sx + 32, FIELD.groundY + 6, 30 * (1 - airH * 0.4), 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(t.sx + 32, FIELD.groundY + 6, 30 * (TURKEY.visualScale ?? 1) * (1 - airH * 0.4), 5, 0, 0, Math.PI * 2);
       ctx.fill();
       drawTurkey(ctx, t.sx, t.y, t.runPhase, { dashing: t.dashing, blink });
     }

@@ -3,9 +3,9 @@
 // autopilot (jump over what is ahead, dodge falling knives, chase corn, dash when the
 // farmer closes in), so the frame is what a short game really looks like and the same
 // seed always gives the same frame.
-import { FIELD, STEP, TURKEY } from './config.js';
+import { FIELD, PX_PER_M, STEP, TURKEY } from './config.js';
 import {
-  EVENT_ESCAPED, EVENT_OVER, KIND_COOK, KIND_CORN, KIND_FENCE, KIND_GOLDEN,
+  EVENT_ESCAPED, EVENT_OVER, KIND_BELL, KIND_COOK, KIND_CORN, KIND_FENCE, KIND_GOLDEN,
   KIND_KNIFE, KIND_OVEN,
 } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -118,10 +118,31 @@ export function stageShot(name, world) {
   world.reset();
   if (name === 'play') {
     simulate(world, PLAY_SECONDS, autopilot);
-    // keep the farmer in frame for drama
-    if (world.state.farmer.gap > 11) world.state.farmer.gap = 9;
-    // guarantee a falling carving knife in frame: the cover must show the dodge.
     const st = world.state;
+    // keep the farmer close for drama: 5–10 m behind, alarmed, in frame
+    st.farmer.gap = 6;
+    st.farmer.alarmed = true;
+    // mid-jump dash frame: airborne, dashing (speed lines), dust at the feet,
+    // dash meter part-spent — the cover must read as a chase, not a stroll
+    const t = st.turkey;
+    t.y = FIELD.groundY - TURKEY.height - 90;
+    t.vy = -150;
+    t.grounded = false;
+    t.dashing = true;
+    t.dashT = 0.2;
+    t.dashCd = 0.9;
+    t.runPhase = 1.2;
+    for (let i = 0; i < 10; i += 1) {
+      st.particles.push({
+        x: t.sx - 8 - i * 6, y: FIELD.groundY - 4 - (i % 3) * 4,
+        vx: -30 - i * 8, vy: -20 - (i % 3) * 15,
+        life: 0.5, maxLife: 0.9, color: '#d9c3a5', size: 3 + (i % 4),
+      });
+    }
+    // a mid-run bird has already banked bells and corn
+    st.bells = 2;
+    st.corn = 6;
+    // guarantee a falling carving knife in frame: the cover must show the dodge.
     const scroll = st.turkey.wx - st.turkey.sx;
     let knifeInFrame = false;
     for (const it of st.items) {
@@ -177,6 +198,21 @@ export function stageShot(name, world) {
       extra += 1;
     }
     if (world.state.farmer.gap > 11) world.state.farmer.gap = 9;
+    // the bell worked: farmer distracted, back turned, bell still ringing nearby
+    const fst = world.state;
+    fst.farmer.mode = 'distracted';
+    fst.farmer.timer = 1.5;
+    fst.bells = 1;
+    fst.corn = 4;
+    const kscroll = fst.turkey.wx - fst.turkey.sx;
+    const farmerScreenX = fst.turkey.sx - fst.farmer.gap * PX_PER_M;
+    for (const pk of fst.pickups) {
+      if (pk.active) continue;
+      pk.active = true; pk.kind = KIND_BELL;
+      pk.wx = kscroll + farmerScreenX + 260;
+      pk.y = FIELD.groundY - 170; pk.bob = 0;
+      break;
+    }
     const over = world.state.over !== null;
     return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: Math.floor(world.state.score) };
   }

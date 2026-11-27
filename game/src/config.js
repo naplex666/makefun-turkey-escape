@@ -19,6 +19,9 @@ export const TURKEY = {
   maxSx: 950,
   width: 64,
   height: 58,
+  // The drawn bird is bigger than its hitbox, so the hero reads at thumbnail size.
+  // Collisions still use width/height above — this is visual only.
+  visualScale: 1.25,
   moveSpeed: 340, // px/s left/right inside the band
   invulnerable: 1.5,
 };
